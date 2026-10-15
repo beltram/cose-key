@@ -16,6 +16,9 @@ ed25519 = ["dep:ed25519-dalek"]
 p256 = ["dep:p256"]
 p384 = ["dep:p384"]
 bls = ["dep:bls-signatures"]
+ml-dsa-44 = ["dep:ml-dsa"]
+ml-dsa-65 = ["dep:ml-dsa"]
+ml-dsa-87 = ["dep:ml-dsa"]
 pem = ["dep:pkcs8", "pkcs8/pem", "ed25519-dalek?/pem", "p256?/pem", "p256?/alloc", "p384?/pem", "p384?/alloc"]
 signature = ["dep:signature"]
 thumbprint = ["dep:serde_bytes", "dep:digest"]
@@ -31,6 +34,7 @@ ed25519-dalek = { version = "3.0", default-features = false, optional = true }
 p256 = { version = "0.14", default-features = false, features = ["ecdsa"], optional = true }
 p384 = { version = "0.14", default-features = false, features = ["ecdsa"], optional = true }
 bls-signatures = { version = "0.15", optional = true }
+ml-dsa = { version = "0.1.1", default-features = false, features = ["alloc"], optional = true }
 pkcs8 = { version = "0.11", optional = true, features = ["std"] }
 subtle = { version = "2.4", default-features = false, features = ["i128"] }
 hex = { version = "0.4", default-features = false, features = ["alloc"] }
@@ -54,7 +58,7 @@ branch = "cose-key"
 default-features = false
 
 [dev-dependencies]
-cose-key = { path = ".", features = ["ed25519", "p256", "p384", "pem", "bls", "signature", "thumbprint", "keyset", "confirmation"] }
+cose-key = { path = ".", features = ["ed25519", "p256", "p384", "pem", "bls", "ml-dsa-44", "ml-dsa-65", "ml-dsa-87", "signature", "thumbprint", "keyset", "confirmation"] }
 wasm-bindgen-test = "0.3"
 rand = "0.10"
 # bls-signatures (latest: 0.15) is still on rand_core 0.6
@@ -64,6 +68,7 @@ p256 = { version = "0.14" }
 getrandom = { version = "0.4", features = ["wasm_js"] }
 # bls-signatures (latest: 0.15) still pulls getrandom 0.2 through rand_core 0.6, which needs 'js' on wasm
 getrandom02 = { package = "getrandom", version = "0.2", features = ["js"] }
+serde_json = "1"
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 insta = "1.49"
