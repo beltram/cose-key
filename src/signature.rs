@@ -8,9 +8,18 @@ use signature::{Signer, Verifier};
 
 #[cfg(all(
     feature = "signature",
-    not(any(feature = "ed25519", feature = "p256", feature = "p384"))
+    not(any(
+        feature = "ed25519",
+        feature = "p256",
+        feature = "p384",
+        feature = "ml-dsa-44",
+        feature = "ml-dsa-65",
+        feature = "ml-dsa-87"
+    ))
 ))]
-compile_error!("At least one feature of ['ed25519', 'p256', 'p384'] has to be enabled alongside 'signature' feature");
+compile_error!(
+    "At least one feature of ['ed25519', 'p256', 'p384', 'ml-dsa-44', 'ml-dsa-65', 'ml-dsa-87'] has to be enabled alongside 'signature' feature"
+);
 
 impl Signer<Vec<u8>> for CoseKey {
     fn try_sign(&self, msg: &[u8]) -> Result<Vec<u8>, signature::Error> {
@@ -75,6 +84,29 @@ impl Signer<Vec<u8>> for CoseKey {
                     _ => Err(signature::Error::from_source("Unsupported curve")),
                 }
             }
+            KeyType::Assigned(iana::KeyType::AKP) => match self.alg() {
+                // deterministic variant with an empty context
+                // see https://www.rfc-editor.org/rfc/rfc9964#section-5
+                #[cfg(feature = "ml-dsa-44")]
+                Some(iana::Algorithm::ML_DSA_44) => crate::mldsa::sign::<ml_dsa::MlDsa44>(self, msg),
+                #[cfg(not(feature = "ml-dsa-44"))]
+                Some(iana::Algorithm::ML_DSA_44) => Err(signature::Error::from_source(
+                    "You must turn on the 'ml-dsa-44' feature to use this",
+                )),
+                #[cfg(feature = "ml-dsa-65")]
+                Some(iana::Algorithm::ML_DSA_65) => crate::mldsa::sign::<ml_dsa::MlDsa65>(self, msg),
+                #[cfg(not(feature = "ml-dsa-65"))]
+                Some(iana::Algorithm::ML_DSA_65) => Err(signature::Error::from_source(
+                    "You must turn on the 'ml-dsa-65' feature to use this",
+                )),
+                #[cfg(feature = "ml-dsa-87")]
+                Some(iana::Algorithm::ML_DSA_87) => crate::mldsa::sign::<ml_dsa::MlDsa87>(self, msg),
+                #[cfg(not(feature = "ml-dsa-87"))]
+                Some(iana::Algorithm::ML_DSA_87) => Err(signature::Error::from_source(
+                    "You must turn on the 'ml-dsa-87' feature to use this",
+                )),
+                _ => Err(signature::Error::from_source("Unsupported algorithm")),
+            },
             _ => Err(signature::Error::from_source("Unsupported key type")),
         }
     }
@@ -146,6 +178,27 @@ impl Verifier<Vec<u8>> for CoseKey {
                     _ => Err(signature::Error::from_source("Unsupported curve")),
                 }
             }
+            KeyType::Assigned(iana::KeyType::AKP) => match self.alg() {
+                #[cfg(feature = "ml-dsa-44")]
+                Some(iana::Algorithm::ML_DSA_44) => crate::mldsa::verify::<ml_dsa::MlDsa44>(self, msg, signature),
+                #[cfg(not(feature = "ml-dsa-44"))]
+                Some(iana::Algorithm::ML_DSA_44) => Err(signature::Error::from_source(
+                    "You must turn on the 'ml-dsa-44' feature to use this",
+                )),
+                #[cfg(feature = "ml-dsa-65")]
+                Some(iana::Algorithm::ML_DSA_65) => crate::mldsa::verify::<ml_dsa::MlDsa65>(self, msg, signature),
+                #[cfg(not(feature = "ml-dsa-65"))]
+                Some(iana::Algorithm::ML_DSA_65) => Err(signature::Error::from_source(
+                    "You must turn on the 'ml-dsa-65' feature to use this",
+                )),
+                #[cfg(feature = "ml-dsa-87")]
+                Some(iana::Algorithm::ML_DSA_87) => crate::mldsa::verify::<ml_dsa::MlDsa87>(self, msg, signature),
+                #[cfg(not(feature = "ml-dsa-87"))]
+                Some(iana::Algorithm::ML_DSA_87) => Err(signature::Error::from_source(
+                    "You must turn on the 'ml-dsa-87' feature to use this",
+                )),
+                _ => Err(signature::Error::from_source("Unsupported algorithm")),
+            },
             _ => Err(signature::Error::from_source("Unsupported key type")),
         }
     }
@@ -211,5 +264,57 @@ mod tests {
         let signature = Signer::<p384::ecdsa::Signature>::sign(&sk, msg).to_vec();
         let cose_key = CoseKey::try_from(&sk).unwrap();
         cose_key.verify(msg, &signature).unwrap();
+    }
+
+    macro_rules! ml_dsa_tests {
+        ($sign:ident, $verify:ident, $params:ident) => {
+            #[test]
+            fn $sign() {
+                let msg = b"Hello world !";
+                let sk = ml_dsa::SigningKey::<ml_dsa::$params>::from_seed(&rand::random::<[u8; 32]>().into());
+                let signature = ml_dsa::Signer::sign(&sk, msg).encode().to_vec();
+                let cose_key = CoseKey::try_from(&sk).unwrap();
+                let cose_key_signature = cose_key.sign(msg);
+                assert_eq!(signature, cose_key_signature);
+            }
+
+            #[test]
+            fn $verify() {
+                let msg = b"Hello world !";
+                let sk = ml_dsa::SigningKey::<ml_dsa::$params>::from_seed(&rand::random::<[u8; 32]>().into());
+                let signature = ml_dsa::Signer::sign(&sk, msg).encode().to_vec();
+                let cose_key = CoseKey::try_from(&sk).unwrap();
+                cose_key.verify(msg, &signature).unwrap();
+
+                // also from a public key
+                let cose_key = CoseKey::try_from(ml_dsa::Keypair::verifying_key(&sk)).unwrap();
+                cose_key.verify(msg, &signature).unwrap();
+                assert!(cose_key.verify(b"another message", &signature).is_err());
+            }
+        };
+    }
+
+    ml_dsa_tests!(should_sign_ml_dsa_44, should_verify_ml_dsa_44, MlDsa44);
+    ml_dsa_tests!(should_sign_ml_dsa_65, should_verify_ml_dsa_65, MlDsa65);
+    ml_dsa_tests!(should_sign_ml_dsa_87, should_verify_ml_dsa_87, MlDsa87);
+
+    #[test]
+    fn ml_dsa_should_not_verify_across_parameter_sets() {
+        let msg = b"Hello world !";
+        let seed = rand::random::<[u8; 32]>();
+        let sk_44 = ml_dsa::SigningKey::<ml_dsa::MlDsa44>::from_seed(&seed.into());
+        let sk_65 = ml_dsa::SigningKey::<ml_dsa::MlDsa65>::from_seed(&seed.into());
+        let sk_87 = ml_dsa::SigningKey::<ml_dsa::MlDsa87>::from_seed(&seed.into());
+        let cose_44 = CoseKey::try_from(&sk_44).unwrap();
+        let cose_65 = CoseKey::try_from(&sk_65).unwrap();
+        let cose_87 = CoseKey::try_from(&sk_87).unwrap();
+
+        let (sig_44, sig_65, sig_87) = (cose_44.sign(msg), cose_65.sign(msg), cose_87.sign(msg));
+        assert!(cose_65.verify(msg, &sig_44).is_err());
+        assert!(cose_87.verify(msg, &sig_44).is_err());
+        assert!(cose_44.verify(msg, &sig_65).is_err());
+        assert!(cose_87.verify(msg, &sig_65).is_err());
+        assert!(cose_44.verify(msg, &sig_87).is_err());
+        assert!(cose_65.verify(msg, &sig_87).is_err());
     }
 }
