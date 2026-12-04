@@ -40,6 +40,16 @@ impl pkcs8::EncodePublicKey for CoseKey {
                     .map_err(|_| pkcs8::spki::Error::KeyMalformed)?
                     .to_public_key_der()
             }
+            #[cfg(feature = "ed448")]
+            (
+                coset::KeyType::Assigned(iana::KeyType::OKP),
+                coset::Algorithm::Assigned(iana::Algorithm::EdDSA | iana::Algorithm::Ed448),
+                p,
+            ) if crv(p, iana::OkpKeyParameter::Crv.to_i64(), iana::EllipticCurve::Ed448) => {
+                ed448_goldilocks::VerifyingKey::try_from(self)
+                    .map_err(|_| pkcs8::spki::Error::KeyMalformed)?
+                    .to_public_key_der()
+            }
             #[cfg(feature = "p256")]
             (coset::KeyType::Assigned(iana::KeyType::EC2), coset::Algorithm::Assigned(iana::Algorithm::ES256), p)
                 if crv(p, iana::OkpKeyParameter::Crv.to_i64(), iana::EllipticCurve::P_256) =>
@@ -75,6 +85,15 @@ mod tests {
 
         let pem = vk.to_public_key_pem(LF).unwrap();
         let ck_pem = CoseKey::from_public_key_pem::<ed25519_dalek::VerifyingKey, _>(&pem).unwrap();
+        assert_eq!(ck, ck_pem);
+        assert_eq!(ck_pem.to_public_key_pem(LF).unwrap(), pem);
+
+        // Ed448
+        let vk = ed448_goldilocks::SigningKey::generate_from_rng(&mut rand::rng()).verifying_key();
+        let ck = CoseKey::try_from(&vk).unwrap();
+
+        let pem = vk.to_public_key_pem(LF).unwrap();
+        let ck_pem = CoseKey::from_public_key_pem::<ed448_goldilocks::VerifyingKey, _>(&pem).unwrap();
         assert_eq!(ck, ck_pem);
         assert_eq!(ck_pem.to_public_key_pem(LF).unwrap(), pem);
 

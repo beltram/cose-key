@@ -200,6 +200,40 @@ mod ed25519 {
     }
 }
 
+#[cfg(feature = "ed448")]
+mod ed448 {
+    use super::*;
+
+    /// See https://datatracker.ietf.org/doc/html/rfc9053#section-7.2
+    impl TryFrom<&ed448_goldilocks::VerifyingKey> for KeyConfirmation {
+        type Error = CoseKeyConfirmationError;
+
+        fn try_from(pk: &ed448_goldilocks::VerifyingKey) -> Result<Self, Self::Error> {
+            Ok(Self::CoseKey(crate::CoseKey::try_from(pk)?))
+        }
+    }
+
+    impl TryFrom<&ed448_goldilocks::SigningKey> for KeyConfirmation {
+        type Error = error::CoseKeyConfirmationError;
+
+        fn try_from(sk: &ed448_goldilocks::SigningKey) -> Result<Self, Self::Error> {
+            (&sk.verifying_key()).try_into()
+        }
+    }
+
+    /// Only when [KeyConfirmation] is a [KeyConfirmation::CoseKey]
+    impl TryFrom<&KeyConfirmation> for ed448_goldilocks::VerifyingKey {
+        type Error = error::CoseKeyConfirmationError;
+
+        fn try_from(cnf: &KeyConfirmation) -> Result<Self, Self::Error> {
+            match cnf {
+                KeyConfirmation::CoseKey(key) => Ok(key.try_into()?),
+                _ => Err(error::CoseKeyConfirmationError::NotCoseKey),
+            }
+        }
+    }
+}
+
 #[cfg(feature = "p256")]
 mod ec_p256 {
     use super::*;

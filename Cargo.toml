@@ -13,13 +13,14 @@ include = ["/src/*", "/Cargo.toml"]
 [features]
 default = []
 ed25519 = ["dep:ed25519-dalek"]
+ed448 = ["dep:ed448-goldilocks"]
 p256 = ["dep:p256"]
 p384 = ["dep:p384"]
 bls = ["dep:bls-signatures"]
 ml-dsa-44 = ["dep:ml-dsa"]
 ml-dsa-65 = ["dep:ml-dsa"]
 ml-dsa-87 = ["dep:ml-dsa"]
-pem = ["dep:pkcs8", "pkcs8/pem", "ed25519-dalek?/pem", "p256?/pem", "p256?/alloc", "p384?/pem", "p384?/alloc"]
+pem = ["dep:pkcs8", "pkcs8/pem", "ed25519-dalek?/pem", "ed448-goldilocks?/pkcs8", "p256?/pem", "p256?/alloc", "p384?/pem", "p384?/alloc"]
 signature = ["dep:signature"]
 thumbprint = ["dep:serde_bytes", "dep:digest"]
 keyset = ["dep:signature"]
@@ -31,6 +32,7 @@ thiserror = { version = "2.0", default-features = false }
 
 signature = { version = "3.0", default-features = false, features = ["alloc"], optional = true }
 ed25519-dalek = { version = "3.0", default-features = false, optional = true }
+ed448-goldilocks = { version = "0.14.0-pre.15", default-features = false, features = ["signing", "alloc"], optional = true }
 p256 = { version = "0.14", default-features = false, features = ["ecdsa"], optional = true }
 p384 = { version = "0.14", default-features = false, features = ["ecdsa"], optional = true }
 bls-signatures = { version = "0.15", optional = true }
@@ -58,7 +60,7 @@ branch = "cose-key"
 default-features = false
 
 [dev-dependencies]
-cose-key = { path = ".", features = ["ed25519", "p256", "p384", "pem", "bls", "ml-dsa-44", "ml-dsa-65", "ml-dsa-87", "signature", "thumbprint", "keyset", "confirmation"] }
+cose-key = { path = ".", features = ["ed25519", "ed448", "p256", "p384", "pem", "bls", "ml-dsa-44", "ml-dsa-65", "ml-dsa-87", "signature", "thumbprint", "keyset", "confirmation"] }
 wasm-bindgen-test = "0.3"
 rand = "0.10"
 # bls-signatures (latest: 0.15) is still on rand_core 0.6
