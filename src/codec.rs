@@ -72,7 +72,7 @@ impl<'de> serde::Deserialize<'de> for CoseKey {
                     }
                 }
             }
-            #[cfg(any(feature = "p256", feature = "p384"))]
+            #[cfg(any(feature = "p256", feature = "p384", feature = "p521"))]
             KeyType::Assigned(iana::KeyType::EC2) => {
                 let (mut d, mut x, mut y, mut crv) = (None, None, None, None);
 
@@ -134,6 +134,27 @@ impl<'de> serde::Deserialize<'de> for CoseKey {
                             })?;
                             let y = y.ok_or_else(|| {
                                 D::Error::custom("Invalid y point while deserializing a P384 CoseKey")
+                            })?;
+
+                            cose_key
+                                .params
+                                .push((Label::Int(iana::Ec2KeyParameter::X as i64), Value::Bytes(x.to_vec())));
+                            cose_key
+                                .params
+                                .push((Label::Int(iana::Ec2KeyParameter::Y as i64), Value::Bytes(y.to_vec())));
+                        }
+                        #[cfg(feature = "p521")]
+                        Some(iana::EllipticCurve::P_521) => {
+                            let sk = p521::ecdsa::SigningKey::from_bytes(d[..].try_into().map_err(D::Error::custom)?)
+                                .map_err(D::Error::custom)?;
+
+                            let point = sk.verifying_key().to_sec1_point(false);
+                            let (x, y) = (point.x(), point.y());
+                            let x = x.ok_or_else(|| {
+                                D::Error::custom("Invalid x point while deserializing a P521 CoseKey")
+                            })?;
+                            let y = y.ok_or_else(|| {
+                                D::Error::custom("Invalid y point while deserializing a P521 CoseKey")
                             })?;
 
                             cose_key
@@ -294,6 +315,30 @@ mod tests {
     fn p384_ser_de_should_roundtrip() {
         let p384_sk = p384::ecdsa::SigningKey::generate_from_rng(&mut rand::rng());
         let cose_key = CoseKey::try_from(p384_sk).unwrap();
+        let ser_value = Value::serialized(&cose_key).unwrap();
+        let de = ser_value.deserialized::<CoseKey>().unwrap();
+        assert_eq!(cose_key, de);
+
+        let cose_key_slim = cose_key.as_slim();
+        let ser_value = Value::serialized(&cose_key_slim).unwrap();
+        let de = ser_value.deserialized::<CoseKey>().unwrap();
+        assert_eq!(cose_key_slim, de.as_slim());
+
+        let mut ser_bytes = vec![];
+        ciborium::into_writer(&cose_key, &mut ser_bytes).unwrap();
+        let de = ciborium::from_reader::<CoseKey, _>(&ser_bytes[..]).unwrap();
+        assert_eq!(cose_key, de);
+
+        let mut ser_bytes = vec![];
+        ciborium::into_writer(&cose_key.as_slim(), &mut ser_bytes).unwrap();
+        let de = ciborium::from_reader::<CoseKey, _>(&ser_bytes[..]).unwrap();
+        assert_eq!(cose_key, de);
+    }
+
+    #[test]
+    fn p521_ser_de_should_roundtrip() {
+        let p521_sk = p521::ecdsa::SigningKey::generate_from_rng(&mut rand::rng());
+        let cose_key = CoseKey::try_from(p521_sk).unwrap();
         let ser_value = Value::serialized(&cose_key).unwrap();
         let de = ser_value.deserialized::<CoseKey>().unwrap();
         assert_eq!(cose_key, de);

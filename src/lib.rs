@@ -7,6 +7,8 @@ pub mod confirmation;
 mod ecdsa_p256;
 #[cfg(feature = "p384")]
 mod ecdsa_p384;
+#[cfg(feature = "p521")]
+mod ecdsa_p521;
 #[cfg(feature = "ed25519")]
 mod eddsa_ed25519;
 #[cfg(feature = "ed448")]

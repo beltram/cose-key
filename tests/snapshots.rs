@@ -104,6 +104,46 @@ mod p384 {
     }
 }
 
+mod p521 {
+    use super::*;
+
+    /// P-521 scalars are 66 bytes long but only the 9 low bits of the first byte can be set, otherwise the scalar
+    /// would (almost always) exceed the curve order.
+    fn seed() -> [u8; 66] {
+        let mut seed = super::seed::<66>();
+        seed[0] &= 0x01;
+        seed
+    }
+
+    fn keypair() -> (CoseKey, CoseKey) {
+        let sk = ::p521::SecretKey::from_slice(&seed()).unwrap();
+        (
+            CoseKey::try_from(&sk).unwrap(),
+            CoseKey::try_from(&sk.public_key()).unwrap(),
+        )
+    }
+
+    #[test]
+    fn cose_key() {
+        let (private, public) = keypair();
+        snapshot_keypair("p521", private, public);
+    }
+
+    #[test]
+    fn ecdsa_cose_key() {
+        let sk = ::p521::ecdsa::SigningKey::from_slice(&seed()).unwrap();
+        let private = CoseKey::try_from(&sk).unwrap();
+        let public = CoseKey::try_from(sk.verifying_key()).unwrap();
+        snapshot_keypair("p521_ecdsa", private, public);
+    }
+
+    #[test]
+    fn thumbprint() {
+        let (private, public) = keypair();
+        snapshot_thumbprints("p521", private, public);
+    }
+}
+
 mod bls {
     use super::*;
 

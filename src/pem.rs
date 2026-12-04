@@ -66,6 +66,14 @@ impl pkcs8::EncodePublicKey for CoseKey {
                     .map_err(|_| pkcs8::spki::Error::KeyMalformed)?
                     .to_public_key_der()
             }
+            #[cfg(feature = "p521")]
+            (coset::KeyType::Assigned(iana::KeyType::EC2), coset::Algorithm::Assigned(iana::Algorithm::ES512), p)
+                if crv(p, iana::OkpKeyParameter::Crv.to_i64(), iana::EllipticCurve::P_521) =>
+            {
+                p521::ecdsa::VerifyingKey::try_from(self)
+                    .map_err(|_| pkcs8::spki::Error::KeyMalformed)?
+                    .to_public_key_der()
+            }
             _ => Err(pkcs8::spki::Error::KeyMalformed),
         }
     }
@@ -114,6 +122,16 @@ mod tests {
 
         let pem = vk.to_public_key_pem(LF).unwrap();
         let ck_pem = CoseKey::from_public_key_pem::<p384::ecdsa::VerifyingKey, _>(&pem).unwrap();
+        assert_eq!(ck, ck_pem);
+        assert_eq!(ck_pem.to_public_key_pem(LF).unwrap(), pem);
+
+        // P521
+        let sk = p521::ecdsa::SigningKey::generate_from_rng(&mut rand::rng());
+        let vk = sk.as_ref();
+        let ck = CoseKey::try_from(vk).unwrap();
+
+        let pem = vk.to_public_key_pem(LF).unwrap();
+        let ck_pem = CoseKey::from_public_key_pem::<p521::ecdsa::VerifyingKey, _>(&pem).unwrap();
         assert_eq!(ck, ck_pem);
         assert_eq!(ck_pem.to_public_key_pem(LF).unwrap(), pem);
     }

@@ -75,6 +75,7 @@ mod tests {
     use p256::ecdsa::SigningKey as P256Signer;
     use p256::elliptic_curve::Generate as _;
     use p384::ecdsa::SigningKey as P384Signer;
+    use p521::ecdsa::SigningKey as P521Signer;
     use std::collections::BTreeSet;
 
     #[test]
@@ -393,6 +394,8 @@ mod tests {
         let p256_key_b: CoseKey = P256Signer::generate_from_rng(&mut rand::rng()).try_into().unwrap();
         let p384_key_a: CoseKey = P384Signer::generate_from_rng(&mut rand::rng()).try_into().unwrap();
         let p384_key_b: CoseKey = P384Signer::generate_from_rng(&mut rand::rng()).try_into().unwrap();
+        let p521_key_a: CoseKey = P521Signer::generate_from_rng(&mut rand::rng()).try_into().unwrap();
+        let p521_key_b: CoseKey = P521Signer::generate_from_rng(&mut rand::rng()).try_into().unwrap();
 
         assert_eq!(ed25519_key_a, ed25519_key_a);
         assert_ne!(ed25519_key_a, ed25519_key_b);
@@ -403,8 +406,14 @@ mod tests {
         assert_eq!(p384_key_a, p384_key_a);
         assert_ne!(p384_key_a, p384_key_b);
 
+        assert_eq!(p521_key_a, p521_key_a);
+        assert_ne!(p521_key_a, p521_key_b);
+
         assert_ne!(ed25519_key_a, p256_key_a);
         assert_ne!(ed25519_key_a, p384_key_a);
         assert_ne!(p256_key_a, p384_key_a);
+        assert_ne!(ed25519_key_a, p521_key_a);
+        assert_ne!(p256_key_a, p521_key_a);
+        assert_ne!(p384_key_a, p521_key_a);
     }
 }

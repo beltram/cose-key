@@ -334,6 +334,56 @@ mod ec_p384 {
     }
 }
 
+#[cfg(feature = "p521")]
+mod ec_p521 {
+    use super::*;
+
+    /// See https://datatracker.ietf.org/doc/html/rfc8152#section-8.1
+    impl TryFrom<&p521::PublicKey> for KeyConfirmation {
+        type Error = error::CoseKeyConfirmationError;
+
+        fn try_from(pk: &p521::PublicKey) -> Result<Self, Self::Error> {
+            Ok(Self::CoseKey(crate::CoseKey::try_from(pk)?))
+        }
+    }
+
+    impl TryFrom<&p521::ecdsa::VerifyingKey> for KeyConfirmation {
+        type Error = error::CoseKeyConfirmationError;
+
+        fn try_from(vk: &p521::ecdsa::VerifyingKey) -> Result<Self, Self::Error> {
+            Self::try_from(&p521::PublicKey::from(vk))
+        }
+    }
+
+    impl TryFrom<&p521::ecdsa::SigningKey> for KeyConfirmation {
+        type Error = error::CoseKeyConfirmationError;
+
+        fn try_from(sk: &p521::ecdsa::SigningKey) -> Result<Self, Self::Error> {
+            sk.as_ref().try_into()
+        }
+    }
+
+    /// Only when [KeyConfirmation] is a [KeyConfirmation::CoseKey]
+    impl TryFrom<&KeyConfirmation> for p521::PublicKey {
+        type Error = error::CoseKeyConfirmationError;
+
+        fn try_from(cnf: &KeyConfirmation) -> Result<Self, Self::Error> {
+            match cnf {
+                KeyConfirmation::CoseKey(key) => Ok(key.try_into()?),
+                _ => Err(error::CoseKeyConfirmationError::NotCoseKey),
+            }
+        }
+    }
+
+    impl TryFrom<&KeyConfirmation> for p521::ecdsa::VerifyingKey {
+        type Error = error::CoseKeyConfirmationError;
+
+        fn try_from(cnf: &KeyConfirmation) -> Result<Self, Self::Error> {
+            Ok(Self::from(p521::PublicKey::try_from(cnf)?))
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::{confirmation::KeyConfirmation, thumbprint::CoseKeyThumbprint};

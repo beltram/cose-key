@@ -137,6 +137,7 @@ mod tests {
         assert_eq!(keyset.all_ecc_keys::<ed25519_dalek::VerifyingKey>().count(), 2);
         assert_eq!(keyset.all_ecc_keys::<p256::ecdsa::VerifyingKey>().count(), 0);
         assert_eq!(keyset.all_ecc_keys::<p384::ecdsa::VerifyingKey>().count(), 0);
+        assert_eq!(keyset.all_ecc_keys::<p521::ecdsa::VerifyingKey>().count(), 0);
     }
 
     #[test]
@@ -157,6 +158,7 @@ mod tests {
         assert_eq!(keyset.all_ecc_keys::<ed25519_dalek::VerifyingKey>().count(), 0);
         assert_eq!(keyset.all_ecc_keys::<p256::ecdsa::VerifyingKey>().count(), 2);
         assert_eq!(keyset.all_ecc_keys::<p384::ecdsa::VerifyingKey>().count(), 0);
+        assert_eq!(keyset.all_ecc_keys::<p521::ecdsa::VerifyingKey>().count(), 0);
     }
 
     #[test]
@@ -177,6 +179,28 @@ mod tests {
         assert_eq!(keyset.all_ecc_keys::<ed25519_dalek::VerifyingKey>().count(), 0);
         assert_eq!(keyset.all_ecc_keys::<p256::ecdsa::VerifyingKey>().count(), 0);
         assert_eq!(keyset.all_ecc_keys::<p384::ecdsa::VerifyingKey>().count(), 2);
+        assert_eq!(keyset.all_ecc_keys::<p521::ecdsa::VerifyingKey>().count(), 0);
+    }
+
+    #[test]
+    #[wasm_bindgen_test::wasm_bindgen_test]
+    fn should_support_p521_keys() {
+        let key_a = p521::ecdsa::SigningKey::generate_from_rng(&mut rand::rng());
+        let key_b = p521::ecdsa::SigningKey::generate_from_rng(&mut rand::rng());
+
+        let keyset = CoseKeySet::builder()
+            .with_signing_key(&key_a)
+            .unwrap()
+            .with::<_, p521::ecdsa::Signature>(key_b.as_ref())
+            .unwrap()
+            .build();
+
+        Value::serialized(&keyset).unwrap();
+
+        assert_eq!(keyset.all_ecc_keys::<ed25519_dalek::VerifyingKey>().count(), 0);
+        assert_eq!(keyset.all_ecc_keys::<p256::ecdsa::VerifyingKey>().count(), 0);
+        assert_eq!(keyset.all_ecc_keys::<p384::ecdsa::VerifyingKey>().count(), 0);
+        assert_eq!(keyset.all_ecc_keys::<p521::ecdsa::VerifyingKey>().count(), 2);
     }
 
     #[test]
@@ -188,6 +212,8 @@ mod tests {
         let p256_key_b = p256::ecdsa::SigningKey::generate_from_rng(&mut rand::rng());
         let p384_key_a = p384::ecdsa::SigningKey::generate_from_rng(&mut rand::rng());
         let p384_key_b = p384::ecdsa::SigningKey::generate_from_rng(&mut rand::rng());
+        let p521_key_a = p521::ecdsa::SigningKey::generate_from_rng(&mut rand::rng());
+        let p521_key_b = p521::ecdsa::SigningKey::generate_from_rng(&mut rand::rng());
 
         let keyset = CoseKeySet::builder()
             .with_signing_key(&ed25519_key_a)
@@ -202,6 +228,10 @@ mod tests {
             .unwrap()
             .with::<_, p384::ecdsa::Signature>(p384_key_b.as_ref())
             .unwrap()
+            .with_signing_key(&p521_key_a)
+            .unwrap()
+            .with::<_, p521::ecdsa::Signature>(p521_key_b.as_ref())
+            .unwrap()
             .build();
 
         Value::serialized(&keyset).unwrap();
@@ -209,6 +239,7 @@ mod tests {
         assert_eq!(keyset.all_ecc_keys::<ed25519_dalek::VerifyingKey>().count(), 2);
         assert_eq!(keyset.all_ecc_keys::<p256::ecdsa::VerifyingKey>().count(), 2);
         assert_eq!(keyset.all_ecc_keys::<p384::ecdsa::VerifyingKey>().count(), 2);
+        assert_eq!(keyset.all_ecc_keys::<p521::ecdsa::VerifyingKey>().count(), 2);
     }
 
     #[test]

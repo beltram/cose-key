@@ -13,13 +13,14 @@ use signature::{Signer, Verifier};
         feature = "ed448",
         feature = "p256",
         feature = "p384",
+        feature = "p521",
         feature = "ml-dsa-44",
         feature = "ml-dsa-65",
         feature = "ml-dsa-87"
     ))
 ))]
 compile_error!(
-    "At least one feature of ['ed25519', 'ed448', 'p256', 'p384', 'ml-dsa-44', 'ml-dsa-65', 'ml-dsa-87'] has to be enabled alongside 'signature' feature"
+    "At least one feature of ['ed25519', 'ed448', 'p256', 'p384', 'p521', 'ml-dsa-44', 'ml-dsa-65', 'ml-dsa-87'] has to be enabled alongside 'signature' feature"
 );
 
 impl Signer<Vec<u8>> for CoseKey {
@@ -93,6 +94,16 @@ impl Signer<Vec<u8>> for CoseKey {
                         let sk = p384::ecdsa::SigningKey::try_from(self)
                             .map_err(|_| signature::Error::from_source("Invalid P384 CoseKey"))?;
                         Ok(Signer::<p384::ecdsa::Signature>::try_sign(&sk, msg)?.to_vec())
+                    }
+                    #[cfg(not(feature = "p521"))]
+                    Some(iana::EllipticCurve::P_521) => Err(signature::Error::from_source(
+                        "You must turn on the 'p521' feature to use this",
+                    )),
+                    #[cfg(feature = "p521")]
+                    Some(iana::EllipticCurve::P_521) => {
+                        let sk = p521::ecdsa::SigningKey::try_from(self)
+                            .map_err(|_| signature::Error::from_source("Invalid P521 CoseKey"))?;
+                        Ok(Signer::<p521::ecdsa::Signature>::try_sign(&sk, msg)?.to_vec())
                     }
                     _ => Err(signature::Error::from_source("Unsupported curve")),
                 }
@@ -199,6 +210,17 @@ impl Verifier<Vec<u8>> for CoseKey {
                         let signature = p384::ecdsa::Signature::from_slice(signature.as_slice())?;
                         vk.verify(msg, &signature)
                     }
+                    #[cfg(not(feature = "p521"))]
+                    Some(iana::EllipticCurve::P_521) => Err(signature::Error::from_source(
+                        "You must turn on the 'p521' feature to use this",
+                    )),
+                    #[cfg(feature = "p521")]
+                    Some(iana::EllipticCurve::P_521) => {
+                        let vk = p521::ecdsa::VerifyingKey::try_from(self)
+                            .map_err(|_| signature::Error::from_source("Invalid P521 CoseKey"))?;
+                        let signature = p521::ecdsa::Signature::from_slice(signature.as_slice())?;
+                        vk.verify(msg, &signature)
+                    }
                     _ => Err(signature::Error::from_source("Unsupported curve")),
                 }
             }
@@ -286,6 +308,25 @@ mod tests {
         let msg = b"Hello world !";
         let sk = p384::ecdsa::SigningKey::generate_from_rng(&mut rand::rng());
         let signature = Signer::<p384::ecdsa::Signature>::sign(&sk, msg).to_vec();
+        let cose_key = CoseKey::try_from(&sk).unwrap();
+        cose_key.verify(msg, &signature).unwrap();
+    }
+
+    #[test]
+    fn should_sign_p521() {
+        let msg = b"Hello world !";
+        let sk = p521::ecdsa::SigningKey::generate_from_rng(&mut rand::rng());
+        let signature = Signer::<p521::ecdsa::Signature>::sign(&sk, msg).to_vec();
+        let cose_key = CoseKey::try_from(&sk).unwrap();
+        let cose_key_signature = cose_key.sign(msg);
+        assert_eq!(signature, cose_key_signature);
+    }
+
+    #[test]
+    fn should_verify_p521() {
+        let msg = b"Hello world !";
+        let sk = p521::ecdsa::SigningKey::generate_from_rng(&mut rand::rng());
+        let signature = Signer::<p521::ecdsa::Signature>::sign(&sk, msg).to_vec();
         let cose_key = CoseKey::try_from(&sk).unwrap();
         cose_key.verify(msg, &signature).unwrap();
     }

@@ -6,6 +6,9 @@ pub enum CoseKeyError {
     #[cfg(feature = "p384")]
     #[error("Invalid P384 key")]
     InvalidP384Key,
+    #[cfg(feature = "p521")]
+    #[error("Invalid P521 key")]
+    InvalidP521Key,
     #[cfg(feature = "bls")]
     #[error(transparent)]
     BlsSignatureError(#[from] bls_signatures::Error),

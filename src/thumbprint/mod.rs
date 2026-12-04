@@ -54,7 +54,7 @@ impl<const N: usize> From<[u8; N]> for CoseKeyThumbprint<N> {
 macro_rules! thumbprint_compute {
     ($length:literal, $size:ty) => {
         impl CoseKeyThumbprint<$length> {
-            /// Will hash either a [cose_key::CoseKey] or a verifying key (ed25519, ed448, p256, p384 all
+            /// Will hash either a [cose_key::CoseKey] or a verifying key (ed25519, ed448, p256, p384, p521 all
             /// supported via features) with the provided hasher
             pub fn compute<Hasher>(
                 key: impl TryInto<crate::CoseKey, Error: Into<error::CoseKeyThumbprintError>>,
@@ -271,11 +271,15 @@ MCowBQYDK2VwAyEAAPT6nOPM+sC2JTf5mjzxSA1noZJND75aQjWqw80LLcM=
         CoseKeyThumbprint::<32>::compute::<sha2::Sha256>(sk.verifying_key()).unwrap();
         let sk = p384::ecdsa::SigningKey::generate_from_rng(&mut rand::rng());
         CoseKeyThumbprint::<32>::compute::<sha2::Sha256>(sk.verifying_key()).unwrap();
+        let sk = p521::ecdsa::SigningKey::generate_from_rng(&mut rand::rng());
+        CoseKeyThumbprint::<32>::compute::<sha2::Sha256>(sk.verifying_key()).unwrap();
 
         // borrowed ec keys
         let sk = p256::SecretKey::generate_from_rng(&mut rand::rng());
         CoseKeyThumbprint::<32>::compute::<sha2::Sha256>(sk.public_key()).unwrap();
         let sk = p384::SecretKey::generate_from_rng(&mut rand::rng());
+        CoseKeyThumbprint::<32>::compute::<sha2::Sha256>(sk.public_key()).unwrap();
+        let sk = p521::SecretKey::generate_from_rng(&mut rand::rng());
         CoseKeyThumbprint::<32>::compute::<sha2::Sha256>(sk.public_key()).unwrap();
     }
 
