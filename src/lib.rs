@@ -9,6 +9,8 @@ mod ecdsa_p256;
 mod ecdsa_p384;
 #[cfg(feature = "ed25519")]
 mod eddsa_ed25519;
+#[cfg(feature = "ed448")]
+mod eddsa_ed448;
 mod error;
 #[cfg(feature = "keyset")]
 pub mod keyset;

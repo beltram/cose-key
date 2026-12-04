@@ -10,6 +10,7 @@ use signature::{Signer, Verifier};
     feature = "signature",
     not(any(
         feature = "ed25519",
+        feature = "ed448",
         feature = "p256",
         feature = "p384",
         feature = "ml-dsa-44",
@@ -18,7 +19,7 @@ use signature::{Signer, Verifier};
     ))
 ))]
 compile_error!(
-    "At least one feature of ['ed25519', 'p256', 'p384', 'ml-dsa-44', 'ml-dsa-65', 'ml-dsa-87'] has to be enabled alongside 'signature' feature"
+    "At least one feature of ['ed25519', 'ed448', 'p256', 'p384', 'ml-dsa-44', 'ml-dsa-65', 'ml-dsa-87'] has to be enabled alongside 'signature' feature"
 );
 
 impl Signer<Vec<u8>> for CoseKey {
@@ -45,6 +46,18 @@ impl Signer<Vec<u8>> for CoseKey {
                     #[cfg(not(feature = "ed25519"))]
                     Some(iana::EllipticCurve::Ed25519) => Err(signature::Error::from_source(
                         "You must turn on the 'ed25519' feature to use this",
+                    )),
+                    // pure Ed448 with an empty context
+                    // see https://www.rfc-editor.org/rfc/rfc9053#section-2.2
+                    #[cfg(feature = "ed448")]
+                    Some(iana::EllipticCurve::Ed448) => {
+                        let sk = ed448_goldilocks::SigningKey::try_from(self)
+                            .map_err(|_| signature::Error::from_source("Invalid Ed448 CoseKey"))?;
+                        Ok(sk.sign_raw(msg).to_vec())
+                    }
+                    #[cfg(not(feature = "ed448"))]
+                    Some(iana::EllipticCurve::Ed448) => Err(signature::Error::from_source(
+                        "You must turn on the 'ed448' feature to use this",
                     )),
                     _ => Err(signature::Error::from_source("Unsupported curve")),
                 }
@@ -137,6 +150,17 @@ impl Verifier<Vec<u8>> for CoseKey {
                     #[cfg(not(feature = "ed25519"))]
                     Some(iana::EllipticCurve::Ed25519) => Err(signature::Error::from_source(
                         "You must turn on the 'ed25519' feature to use this",
+                    )),
+                    #[cfg(feature = "ed448")]
+                    Some(iana::EllipticCurve::Ed448) => {
+                        let vk = ed448_goldilocks::VerifyingKey::try_from(self)
+                            .map_err(|_| signature::Error::from_source("Invalid Ed448 CoseKey"))?;
+                        let signature = ed448_goldilocks::Signature::from_slice(signature.as_slice())?;
+                        vk.verify_raw(&signature, msg)
+                    }
+                    #[cfg(not(feature = "ed448"))]
+                    Some(iana::EllipticCurve::Ed448) => Err(signature::Error::from_source(
+                        "You must turn on the 'ed448' feature to use this",
                     )),
                     _ => Err(signature::Error::from_source("Unsupported curve")),
                 }

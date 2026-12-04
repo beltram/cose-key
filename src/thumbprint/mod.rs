@@ -54,7 +54,7 @@ impl<const N: usize> From<[u8; N]> for CoseKeyThumbprint<N> {
 macro_rules! thumbprint_compute {
     ($length:literal, $size:ty) => {
         impl CoseKeyThumbprint<$length> {
-            /// Will hash either a [cose_key::CoseKey] or a verifying key (ed25519, p256, p384 all
+            /// Will hash either a [cose_key::CoseKey] or a verifying key (ed25519, ed448, p256, p384 all
             /// supported via features) with the provided hasher
             pub fn compute<Hasher>(
                 key: impl TryInto<crate::CoseKey, Error: Into<error::CoseKeyThumbprintError>>,

@@ -24,7 +24,7 @@ impl<'de> serde::Deserialize<'de> for CoseKey {
 
         // we try to deduce the verifying key(s) from the signing key
         match cose_key.kty {
-            #[cfg(feature = "ed25519")]
+            #[cfg(any(feature = "ed25519", feature = "ed448"))]
             KeyType::Assigned(iana::KeyType::OKP) => {
                 let (mut d, mut x, mut crv) = (None, None, None);
 
@@ -46,17 +46,30 @@ impl<'de> serde::Deserialize<'de> for CoseKey {
 
                 // unless X is already set, we try deducing it
                 if x.is_none()
-                    && crv == Some(iana::EllipticCurve::Ed25519)
                     && let Some(d) = d
                 {
-                    let d = d[..]
-                        .try_into()
-                        .map_err(|_| D::Error::custom("invalid OKP private key size"))?;
-                    let sk = ed25519_dalek::SigningKey::from_bytes(d);
-                    cose_key.params.push((
-                        Label::Int(iana::OkpKeyParameter::X.to_i64()),
-                        Value::Bytes(sk.verifying_key().as_bytes().into()),
-                    ));
+                    let x: Option<Vec<u8>> = match crv {
+                        #[cfg(feature = "ed25519")]
+                        Some(iana::EllipticCurve::Ed25519) => {
+                            let d = d[..]
+                                .try_into()
+                                .map_err(|_| D::Error::custom("invalid OKP private key size"))?;
+                            let sk = ed25519_dalek::SigningKey::from_bytes(d);
+                            Some(sk.verifying_key().as_bytes().into())
+                        }
+                        #[cfg(feature = "ed448")]
+                        Some(iana::EllipticCurve::Ed448) => {
+                            let sk = ed448_goldilocks::SigningKey::try_from(&d[..])
+                                .map_err(|_| D::Error::custom("invalid OKP private key size"))?;
+                            Some(sk.verifying_key().as_bytes().into())
+                        }
+                        _ => None,
+                    };
+                    if let Some(x) = x {
+                        cose_key
+                            .params
+                            .push((Label::Int(iana::OkpKeyParameter::X.to_i64()), Value::Bytes(x)));
+                    }
                 }
             }
             #[cfg(any(feature = "p256", feature = "p384"))]
