@@ -26,6 +26,34 @@ impl CoseKeySet {
     }
 }
 
+#[cfg(feature = "signature")]
+impl CoseKeySet {
+    /// Keys whose signature length matches the one of `signature`: the only ones that could have produced it
+    pub fn signature_candidates<'a>(&'a self, signature: &'a [u8]) -> impl Iterator<Item = &'a crate::CoseKey> {
+        self.0
+            .iter()
+            .filter(move |k| k.signature_len() == Some(signature.len()))
+    }
+}
+
+/// Verifies the signature against every key of the set which could have produced it (see [CoseKeySet::signature_candidates])
+#[cfg(feature = "signature")]
+impl signature::Verifier<Vec<u8>> for CoseKeySet {
+    fn verify(&self, msg: &[u8], signature: &Vec<u8>) -> Result<(), signature::Error> {
+        let mut candidates = self.signature_candidates(signature).peekable();
+        if candidates.peek().is_none() {
+            return Err(signature::Error::from_source(
+                "No key in the CoseKeySet matches the signature length",
+            ));
+        }
+        if candidates.any(|key| key.verify(msg, signature).is_ok()) {
+            Ok(())
+        } else {
+            Err(signature::Error::new())
+        }
+    }
+}
+
 impl std::ops::Deref for CoseKeySet {
     type Target = [crate::CoseKey];
 
@@ -339,5 +367,102 @@ mod tests {
                 .with(&key_a.verifying_key()),
             Err(CoseKeySetError::DuplicateKey)
         ));
+    }
+
+    mod verifier {
+        use super::*;
+        use signature::{Signer as _, Verifier as _};
+
+        const MSG: &[u8] = b"Hello world !";
+
+        /// (signing key, public key) pairs
+        struct Keys {
+            ed25519: (crate::CoseKey, crate::CoseKey),
+            p256: (crate::CoseKey, crate::CoseKey),
+            p384: (crate::CoseKey, crate::CoseKey),
+            p521: (crate::CoseKey, crate::CoseKey),
+            ml_dsa_44: (crate::CoseKey, crate::CoseKey),
+        }
+
+        impl Keys {
+            fn generate() -> Self {
+                let ed25519 = ed25519_dalek::SigningKey::generate(&mut rand::rng());
+                let p256 = p256::ecdsa::SigningKey::generate_from_rng(&mut rand::rng());
+                let p384 = p384::ecdsa::SigningKey::generate_from_rng(&mut rand::rng());
+                let p521 = p521::ecdsa::SigningKey::generate_from_rng(&mut rand::rng());
+                let ml_dsa_44 = ml_dsa::SigningKey::<ml_dsa::MlDsa44>::from_seed(&rand::random::<[u8; 32]>().into());
+                Self {
+                    ed25519: (
+                        (&ed25519).try_into().unwrap(),
+                        ed25519.verifying_key().try_into().unwrap(),
+                    ),
+                    p256: ((&p256).try_into().unwrap(), p256.verifying_key().try_into().unwrap()),
+                    p384: ((&p384).try_into().unwrap(), p384.verifying_key().try_into().unwrap()),
+                    p521: ((&p521).try_into().unwrap(), p521.verifying_key().try_into().unwrap()),
+                    ml_dsa_44: (
+                        (&ml_dsa_44).try_into().unwrap(),
+                        signature::Keypair::verifying_key(&ml_dsa_44).try_into().unwrap(),
+                    ),
+                }
+            }
+
+            fn all(&self) -> [&(crate::CoseKey, crate::CoseKey); 5] {
+                [&self.ed25519, &self.p256, &self.p384, &self.p521, &self.ml_dsa_44]
+            }
+
+            fn keyset(&self) -> CoseKeySet {
+                self.all()
+                    .into_iter()
+                    .try_fold(CoseKeySet::builder(), |b, (_, pk)| b.with_cose_key(pk.clone()))
+                    .unwrap()
+                    .build()
+            }
+        }
+
+        #[test]
+        #[wasm_bindgen_test::wasm_bindgen_test]
+        fn should_verify_signature_from_any_key_in_the_set() {
+            let keys = Keys::generate();
+            let keyset = keys.keyset();
+            for (sk, _) in keys.all() {
+                let signature = sk.sign(MSG);
+                keyset.verify(MSG, &signature).unwrap();
+                assert!(keyset.verify(b"another message", &signature).is_err());
+            }
+        }
+
+        #[test]
+        #[wasm_bindgen_test::wasm_bindgen_test]
+        fn should_not_verify_signature_from_a_key_outside_the_set() {
+            let keyset = Keys::generate().keyset();
+            for (sk, _) in Keys::generate().all() {
+                assert!(keyset.verify(MSG, &sk.sign(MSG)).is_err());
+            }
+        }
+
+        #[test]
+        #[wasm_bindgen_test::wasm_bindgen_test]
+        fn should_reject_signature_with_unknown_length() {
+            let keyset = Keys::generate().keyset();
+            assert!(keyset.signature_candidates(&[0u8; 65]).next().is_none());
+            assert!(keyset.verify(MSG, &vec![0u8; 65]).is_err());
+        }
+
+        #[test]
+        #[wasm_bindgen_test::wasm_bindgen_test]
+        fn should_triage_candidates_by_signature_length() {
+            let keys = Keys::generate();
+            let keyset = keys.keyset();
+
+            // Ed25519 and P-256 signatures are both 64 bytes
+            let candidates = keyset.signature_candidates(&[0u8; 64]).collect::<Vec<_>>();
+            assert_eq!(candidates, [&keys.ed25519.1, &keys.p256.1]);
+
+            for (sk, pk) in [&keys.p384, &keys.p521, &keys.ml_dsa_44] {
+                let signature = sk.sign(MSG);
+                let candidates = keyset.signature_candidates(&signature).collect::<Vec<_>>();
+                assert_eq!(candidates, [pk]);
+            }
+        }
     }
 }

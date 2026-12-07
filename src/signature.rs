@@ -250,6 +250,34 @@ impl Verifier<Vec<u8>> for CoseKey {
     }
 }
 
+impl CoseKey {
+    /// Length in bytes of a signature produced by this key, or `None` when unknown or unsupported.
+    ///
+    /// Does not depend on the enabled features: it only reads the key's 'kty', 'crv' and 'alg'.
+    pub fn signature_len(&self) -> Option<usize> {
+        match &self.kty {
+            KeyType::Assigned(iana::KeyType::OKP | iana::KeyType::EC2) => match self.crv()? {
+                // Ed25519: see https://www.rfc-editor.org/rfc/rfc8032#section-5.1.6
+                // ECDSA is r || s, each the size of the curve: https://www.rfc-editor.org/rfc/rfc9053#section-2.1
+                iana::EllipticCurve::Ed25519 | iana::EllipticCurve::P_256 => Some(2 * 32),
+                // see https://www.rfc-editor.org/rfc/rfc8032#section-5.2.6
+                iana::EllipticCurve::Ed448 => Some(114),
+                iana::EllipticCurve::P_384 => Some(2 * 48),
+                iana::EllipticCurve::P_521 => Some(2 * 66),
+                _ => None,
+            },
+            // see FIPS 204, Table 2
+            KeyType::Assigned(iana::KeyType::AKP) => match self.alg()? {
+                iana::Algorithm::ML_DSA_44 => Some(2420),
+                iana::Algorithm::ML_DSA_65 => Some(3309),
+                iana::Algorithm::ML_DSA_87 => Some(4627),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -381,5 +409,21 @@ mod tests {
         assert!(cose_87.verify(msg, &sig_65).is_err());
         assert!(cose_44.verify(msg, &sig_87).is_err());
         assert!(cose_65.verify(msg, &sig_87).is_err());
+    }
+
+    #[test]
+    fn signature_len_should_match_actual_signatures() {
+        let msg = b"Hello world !";
+        let assert_len = |cose_key: CoseKey| assert_eq!(cose_key.signature_len(), Some(cose_key.sign(msg).len()));
+
+        assert_len(CoseKey::try_from(&ed25519_dalek::SigningKey::generate(&mut rand::rng())).unwrap());
+        assert_len(CoseKey::try_from(&ed448_goldilocks::SigningKey::generate_from_rng(&mut rand::rng())).unwrap());
+        assert_len(CoseKey::try_from(&p256::ecdsa::SigningKey::generate_from_rng(&mut rand::rng())).unwrap());
+        assert_len(CoseKey::try_from(&p384::ecdsa::SigningKey::generate_from_rng(&mut rand::rng())).unwrap());
+        assert_len(CoseKey::try_from(&p521::ecdsa::SigningKey::generate_from_rng(&mut rand::rng())).unwrap());
+        let seed = rand::random::<[u8; 32]>();
+        assert_len(CoseKey::try_from(&ml_dsa::SigningKey::<ml_dsa::MlDsa44>::from_seed(&seed.into())).unwrap());
+        assert_len(CoseKey::try_from(&ml_dsa::SigningKey::<ml_dsa::MlDsa65>::from_seed(&seed.into())).unwrap());
+        assert_len(CoseKey::try_from(&ml_dsa::SigningKey::<ml_dsa::MlDsa87>::from_seed(&seed.into())).unwrap());
     }
 }
