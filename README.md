@@ -31,6 +31,8 @@ The `pem` feature adds PEM/DER (PKCS#8) import and export of keys, using [`pkcs8
 | `thumbprint`   | `CoseKeyThumbprint`, a COSE Key Thumbprint ([RFC 9679](https://datatracker.ietf.org/doc/html/rfc9679))              |
 | `zeroize`      | Zeroizes the key material when a `CoseKey` is dropped                                                              |
 
+With the `signature` feature, `CoseKeySet` and `KeyConfirmation` also implement `signature::Verifier`. A `CoseKeySet` only tries the keys whose signature length matches the signature.
+
 ## License
 
 Apache-2.0

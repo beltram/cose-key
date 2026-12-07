@@ -132,6 +132,17 @@ impl KeyConfirmation {
     }
 }
 
+/// Only a [KeyConfirmation::CoseKey] can verify a signature, the other variants do not carry a usable public key
+#[cfg(feature = "signature")]
+impl signature::Verifier<Vec<u8>> for KeyConfirmation {
+    fn verify(&self, msg: &[u8], signature: &Vec<u8>) -> Result<(), signature::Error> {
+        match self {
+            Self::CoseKey(key) => signature::Verifier::verify(key, msg, signature),
+            _ => Err(signature::Error::from_source(CoseKeyConfirmationError::NotCoseKey)),
+        }
+    }
+}
+
 #[cfg(feature = "pem")]
 mod pem {
     use super::*;
@@ -448,6 +459,41 @@ mod tests {
         let pk = p256::PublicKey::try_from(cose_key).unwrap();
         let cnf = KeyConfirmation::new_thumbprint(pk).unwrap();
         assert_eq!(cnf.to_cbor_bytes().unwrap(), expected);
+    }
+
+    #[test]
+    #[wasm_bindgen_test::wasm_bindgen_test]
+    fn should_verify_signature_with_cose_key() {
+        use p256::elliptic_curve::Generate as _;
+        use signature::{Signer as _, Verifier as _};
+
+        let msg = b"Hello world !";
+        let sk = p256::ecdsa::SigningKey::generate_from_rng(&mut rand::rng());
+        let signature = crate::CoseKey::try_from(&sk).unwrap().sign(msg);
+        let cnf = KeyConfirmation::try_from(sk.verifying_key()).unwrap();
+
+        cnf.verify(msg, &signature).unwrap();
+        assert!(cnf.verify(b"another message", &signature).is_err());
+        let mut tampered = signature;
+        if let Some(b) = tampered.first_mut() {
+            *b ^= 1;
+        }
+        assert!(cnf.verify(msg, &tampered).is_err());
+    }
+
+    #[test]
+    #[wasm_bindgen_test::wasm_bindgen_test]
+    fn should_not_verify_signature_without_cose_key() {
+        use signature::{Signer as _, Verifier as _};
+
+        let msg = b"Hello world !";
+        let sk = ed25519_dalek::SigningKey::generate(&mut rand::rng());
+        let signature = crate::CoseKey::try_from(&sk).unwrap().sign(msg);
+
+        let cnf = KeyConfirmation::Kid(serde_bytes::ByteBuf::from(b"kid".to_vec()));
+        assert!(cnf.verify(msg, &signature).is_err());
+        let cnf = KeyConfirmation::new_thumbprint(sk.verifying_key()).unwrap();
+        assert!(cnf.verify(msg, &signature).is_err());
     }
 
     trait CborExt: serde::Serialize + for<'de> serde::Deserialize<'de> + Clone {
