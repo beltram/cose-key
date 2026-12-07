@@ -24,6 +24,14 @@ impl CoseKeySet {
     pub fn find_keys(&self, alg: &iana::Algorithm) -> impl Iterator<Item = &crate::CoseKey> {
         self.0.iter().filter(move |&k| k.alg() == Some(*alg))
     }
+
+    /// Only keeps the keys of algorithm `alg`.
+    ///
+    /// Call it with the 'alg' of a token before verifying its signature: some algorithms share a signature length (e.g.
+    /// Ed25519 & P-256) and the set would otherwise verify it with any key of that length, whatever the token claims.
+    pub fn retain(&mut self, alg: &iana::Algorithm) {
+        self.0.retain(|k| k.alg() == Some(*alg));
+    }
 }
 
 #[cfg(feature = "signature")]
@@ -446,6 +454,35 @@ mod tests {
             let keyset = Keys::generate().keyset();
             assert!(keyset.signature_candidates(&[0u8; 65]).next().is_none());
             assert!(keyset.verify(MSG, &vec![0u8; 65]).is_err());
+        }
+
+        #[test]
+        #[wasm_bindgen_test::wasm_bindgen_test]
+        fn retain_should_only_keep_keys_of_the_algorithm() {
+            let keys = Keys::generate();
+            let mut keyset = keys.keyset();
+            keyset.retain(&iana::Algorithm::ES256);
+            assert_eq!(keyset.iter().collect::<Vec<_>>(), [&keys.p256.1]);
+
+            keyset.retain(&iana::Algorithm::EdDSA);
+            assert!(keyset.is_empty());
+        }
+
+        #[test]
+        #[wasm_bindgen_test::wasm_bindgen_test]
+        fn retain_should_not_verify_signature_of_another_algorithm() {
+            let keys = Keys::generate();
+            // Ed25519 and P-256 signatures are both 64 bytes: a set with both keys verifies either signature
+            let ed25519_signature = keys.ed25519.0.sign(MSG);
+            let p256_signature = keys.p256.0.sign(MSG);
+            keys.keyset().verify(MSG, &ed25519_signature).unwrap();
+            keys.keyset().verify(MSG, &p256_signature).unwrap();
+
+            // a token claiming ES256 is only verified with the P-256 key
+            let mut keyset = keys.keyset();
+            keyset.retain(&iana::Algorithm::ES256);
+            keyset.verify(MSG, &p256_signature).unwrap();
+            assert!(keyset.verify(MSG, &ed25519_signature).is_err());
         }
 
         #[test]
