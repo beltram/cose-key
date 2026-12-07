@@ -23,8 +23,8 @@ ml-dsa-65 = ["dep:ml-dsa"]
 ml-dsa-87 = ["dep:ml-dsa"]
 pem = ["dep:pkcs8", "pkcs8/pem", "ed25519-dalek?/pem", "ed448-goldilocks?/pkcs8", "p256?/pem", "p256?/alloc", "p384?/pem", "p384?/alloc", "p521?/pem", "p521?/alloc"]
 signature = ["dep:signature"]
-thumbprint = ["dep:serde_bytes", "dep:digest"]
-keyset = ["dep:signature"]
+thumbprint = ["dep:serde_bytes", "dep:digest", "dep:sha2"]
+keyset = ["dep:signature", "dep:indexmap"]
 confirmation = ["serde_bytes/alloc"]
 
 [dependencies]
@@ -42,12 +42,15 @@ ml-dsa = { version = "0.1.1", default-features = false, features = ["alloc"], op
 pkcs8 = { version = "0.11", optional = true, features = ["std"] }
 subtle = { version = "2.4", default-features = false, features = ["i128"] }
 hex = { version = "0.4", default-features = false, features = ["alloc"] }
-sha2 = { version = "0.11", default-features = false }
 
 # thumbprint
 serde_bytes = { version = "0.11", default-features = false, optional = true }
 digest = { version = "0.11", default-features = false, optional = true }
-indexmap = "2.14"
+# only used by `KeyConfirmation::new_thumbprint` (requires 'confirmation' too)
+sha2 = { version = "0.11", default-features = false, optional = true }
+
+# keyset
+indexmap = { version = "2.14", optional = true }
 
 zeroize = { version = "1.8", default-features = false, optional = true }
 
