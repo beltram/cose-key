@@ -25,6 +25,10 @@ mod signature;
 #[cfg(feature = "thumbprint")]
 pub mod thumbprint;
 
+// 'sha2' is enabled by 'thumbprint' but only used when 'confirmation' is enabled too
+#[cfg(all(feature = "thumbprint", not(feature = "confirmation")))]
+use sha2 as _;
+
 mod debug;
 mod eq;
 
