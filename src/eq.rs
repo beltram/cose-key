@@ -50,8 +50,6 @@ fn value_ct_eq(value: &Value, other: &Value) -> Choice {
                     .find(|(kb, vb)| (value_ct_eq(ka, kb) & value_ct_eq(va, vb)).into());
                 choice &= (found.is_some() as u8).into();
             }
-            dbg!(len_eq);
-            dbg!(choice);
             len_eq & choice
         }
         (Value::Simple(a), Value::Simple(b)) => a.ct_eq(b),
