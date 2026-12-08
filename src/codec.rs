@@ -230,13 +230,14 @@ impl serde::Serialize for CoseKeySlim<'_> {
         use serde::ser::Error as _;
         let mut key: CoseKey = self.0.clone();
         match &key.kty {
-            KeyType::Assigned(iana::KeyType::OKP) => key
+            // a public key has nothing to infer its point from
+            KeyType::Assigned(iana::KeyType::OKP) if key.is_private() => key
                 .0
                 .params
                 .retain(|(label, _)| *label != Label::Int(iana::OkpKeyParameter::X.to_i64())),
-            KeyType::Assigned(iana::KeyType::EC2) => key.0.params.retain(|(label, _)| {
+            KeyType::Assigned(iana::KeyType::EC2) if key.is_private() => key.0.params.retain(|(label, _)| {
                 *label != Label::Int(iana::Ec2KeyParameter::X.to_i64())
-                    || *label != Label::Int(iana::Ec2KeyParameter::Y.to_i64())
+                    && *label != Label::Int(iana::Ec2KeyParameter::Y.to_i64())
             }),
             // for ML-DSA the private key is the seed from which the public key can be derived
             // see https://www.rfc-editor.org/rfc/rfc9964#section-4
@@ -273,6 +274,13 @@ mod tests {
 
         let cose_key_slim = cose_key.as_slim();
         let ser_value = Value::serialized(&cose_key_slim).unwrap();
+        assert!(
+            !ser_value
+                .as_map()
+                .unwrap()
+                .iter()
+                .any(|(k, _)| k == &Value::from(iana::OkpKeyParameter::X.to_i64()))
+        );
         let de = ser_value.deserialized::<CoseKey>().unwrap();
         assert_eq!(cose_key_slim, de.as_slim());
 
@@ -297,6 +305,9 @@ mod tests {
 
         let cose_key_slim = cose_key.as_slim();
         let ser_value = Value::serialized(&cose_key_slim).unwrap();
+        assert!(!ser_value.as_map().unwrap().iter().any(|(k, _)| {
+            k == &Value::from(iana::Ec2KeyParameter::X.to_i64()) || k == &Value::from(iana::Ec2KeyParameter::Y.to_i64())
+        }));
         let de = ser_value.deserialized::<CoseKey>().unwrap();
         assert_eq!(cose_key_slim, de.as_slim());
 
@@ -321,6 +332,9 @@ mod tests {
 
         let cose_key_slim = cose_key.as_slim();
         let ser_value = Value::serialized(&cose_key_slim).unwrap();
+        assert!(!ser_value.as_map().unwrap().iter().any(|(k, _)| {
+            k == &Value::from(iana::Ec2KeyParameter::X.to_i64()) || k == &Value::from(iana::Ec2KeyParameter::Y.to_i64())
+        }));
         let de = ser_value.deserialized::<CoseKey>().unwrap();
         assert_eq!(cose_key_slim, de.as_slim());
 
@@ -345,6 +359,9 @@ mod tests {
 
         let cose_key_slim = cose_key.as_slim();
         let ser_value = Value::serialized(&cose_key_slim).unwrap();
+        assert!(!ser_value.as_map().unwrap().iter().any(|(k, _)| {
+            k == &Value::from(iana::Ec2KeyParameter::X.to_i64()) || k == &Value::from(iana::Ec2KeyParameter::Y.to_i64())
+        }));
         let de = ser_value.deserialized::<CoseKey>().unwrap();
         assert_eq!(cose_key_slim, de.as_slim());
 
@@ -356,6 +373,21 @@ mod tests {
         let mut ser_bytes = vec![];
         ciborium::into_writer(&cose_key.as_slim(), &mut ser_bytes).unwrap();
         let de = ciborium::from_reader::<CoseKey, _>(&ser_bytes[..]).unwrap();
+        assert_eq!(cose_key, de);
+    }
+
+    #[test]
+    fn slim_public_key_should_keep_its_point() {
+        let p384_vk = *p384::ecdsa::SigningKey::generate_from_rng(&mut rand::rng()).verifying_key();
+        let cose_key = CoseKey::try_from(p384_vk).unwrap();
+        let ser_value = Value::serialized(&cose_key.as_slim()).unwrap();
+        let de = ser_value.deserialized::<CoseKey>().unwrap();
+        assert_eq!(cose_key, de);
+
+        let ed25519_vk = ed25519_dalek::SigningKey::generate(&mut rand::rng()).verifying_key();
+        let cose_key = CoseKey::try_from(ed25519_vk).unwrap();
+        let ser_value = Value::serialized(&cose_key.as_slim()).unwrap();
+        let de = ser_value.deserialized::<CoseKey>().unwrap();
         assert_eq!(cose_key, de);
     }
 
