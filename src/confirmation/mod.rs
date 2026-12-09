@@ -172,7 +172,7 @@ impl KeyConfirmation {
         pk: impl TryInto<crate::CoseKey, Error: Into<error::CoseKeyConfirmationError>>,
     ) -> Result<Self, error::CoseKeyConfirmationError> {
         let key = pk.try_into().map_err(Into::into)?;
-        let thumbprint = crate::thumbprint::CoseKeyThumbprint::<32>::compute::<sha2::Sha256>(key)?;
+        let thumbprint = crate::thumbprint::CoseKeyThumbprint::<32>::compute::<sha2::Sha256>(&key)?;
         Ok(Self::Thumbprint(thumbprint))
     }
 }
@@ -446,7 +446,7 @@ mod tests {
                 .build();
             (crate::CoseKey::from(key), Value::Bytes(kid))
         };
-        let thumbprint = CoseKeyThumbprint::<32>::compute::<sha2::Sha256>(cose_key.clone()).unwrap();
+        let thumbprint = CoseKeyThumbprint::<32>::compute::<sha2::Sha256>(&cose_key).unwrap();
         let cnf = KeyConfirmation::Thumbprint(thumbprint);
         let expected = cbor!({
             /*COSE_Key_Thumbprint*/ 5 => expected_thumbprint

@@ -193,8 +193,8 @@ fn snapshot_keypair(name: &str, private: CoseKey, public: CoseKey) {
 fn snapshot_thumbprints(name: &str, private: CoseKey, public: CoseKey) {
     macro_rules! thumbprint {
         ($len:literal, $hasher:ty, $suffix:literal) => {{
-            let tp = CoseKeyThumbprint::<$len>::compute::<$hasher>(public.clone()).unwrap();
-            let tp_from_private = CoseKeyThumbprint::<$len>::compute::<$hasher>(private.clone()).unwrap();
+            let tp = CoseKeyThumbprint::<$len>::compute::<$hasher>(&public).unwrap();
+            let tp_from_private = CoseKeyThumbprint::<$len>::compute::<$hasher>(&private).unwrap();
             assert_eq!(tp.to_string(), tp_from_private.to_string());
             insta::assert_snapshot!(format!("{name}_thumbprint_{}", $suffix), tp);
         }};

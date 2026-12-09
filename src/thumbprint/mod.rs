@@ -54,8 +54,8 @@ impl<const N: usize> From<[u8; N]> for CoseKeyThumbprint<N> {
 macro_rules! thumbprint_compute {
     ($length:literal, $size:ty) => {
         impl CoseKeyThumbprint<$length> {
-            /// Will hash either a [cose_key::CoseKey] or a verifying key (ed25519, ed448, p256, p384, p521 all
-            /// supported via features) with the provided hasher
+            /// Will hash either a [crate::CoseKey] or a verifying key (ed25519, ed448, p256, p384, p521 all
+            /// supported via features), owned or borrowed, with the provided hasher
             pub fn compute<Hasher>(
                 key: impl TryInto<crate::CoseKey, Error: Into<error::CoseKeyThumbprintError>>,
             ) -> Result<Self, error::CoseKeyThumbprintError>
@@ -237,7 +237,7 @@ MCowBQYDK2VwAyEAAPT6nOPM+sC2JTf5mjzxSA1noZJND75aQjWqw80LLcM=
         assert_eq!(&thumbprint.to_string(), expected_thumbprint);
 
         // Should be the same outcome when providing a raw CoseKey
-        let thumbprint = CoseKeyThumbprint::<32>::compute::<sha2::Sha256>(cose_key).unwrap();
+        let thumbprint = CoseKeyThumbprint::<32>::compute::<sha2::Sha256>(&cose_key).unwrap();
         assert_eq!(&thumbprint.to_string(), expected_thumbprint);
     }
 
@@ -259,8 +259,14 @@ MCowBQYDK2VwAyEAAPT6nOPM+sC2JTf5mjzxSA1noZJND75aQjWqw80LLcM=
         // owned CoseKey
         CoseKeyThumbprint::<32>::compute::<sha2::Sha256>(any_cose_key()).unwrap();
 
+        // borrowed CoseKey
+        CoseKeyThumbprint::<32>::compute::<sha2::Sha256>(&any_cose_key()).unwrap();
+
         // owned coset::CoseKey
         CoseKeyThumbprint::<32>::compute::<sha2::Sha256>(any_coset_cose_key()).unwrap();
+
+        // borrowed coset::CoseKey
+        CoseKeyThumbprint::<32>::compute::<sha2::Sha256>(&any_coset_cose_key()).unwrap();
 
         // borrowed ed25519 keys
         let sk = ed25519_dalek::SigningKey::generate(&mut rand::rng());

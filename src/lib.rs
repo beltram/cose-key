@@ -229,6 +229,18 @@ impl From<coset::CoseKey> for CoseKey {
     }
 }
 
+impl From<&coset::CoseKey> for CoseKey {
+    fn from(k: &coset::CoseKey) -> Self {
+        Self(k.clone())
+    }
+}
+
+impl From<&Self> for CoseKey {
+    fn from(k: &Self) -> Self {
+        k.clone()
+    }
+}
+
 impl From<CoseKey> for coset::CoseKey {
     fn from(k: CoseKey) -> Self {
         k.0
