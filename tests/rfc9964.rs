@@ -81,7 +81,7 @@ macro_rules! rfc9964_tests {
                 let cose_key = rfc_cose_key(&v);
 
                 // from the private CoseKey
-                let thumbprint = CoseKeyThumbprint::<32>::compute::<sha2::Sha256>(cose_key.clone()).unwrap();
+                let thumbprint = CoseKeyThumbprint::<32>::compute::<sha2::Sha256>(&cose_key).unwrap();
                 assert_eq!(&thumbprint[..], &cose_key.key_id[..]);
 
                 // from the verifying key
